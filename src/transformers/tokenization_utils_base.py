@@ -64,7 +64,11 @@ from .utils import (
 )
 from .utils.chat_parsing import ResponseParser
 from .utils.chat_parsing import parse_response as _template_parse_response
-from .utils.chat_template_utils import render_jinja_template
+from .utils.chat_template_utils import (
+    encode_sanitized_chats,
+    render_jinja_template,
+    sanitize_chat_inputs,
+)
 
 
 if TYPE_CHECKING:
@@ -2995,6 +2999,7 @@ class PreTrainedTokenizerBase(PushToHubMixin):
         add_generation_prompt: bool = False,
         continue_final_message: bool | str = False,
         tokenize: bool = True,
+        sanitize_special_tokens: bool = False,
         padding: bool | str | PaddingStrategy = False,
         truncation: bool = False,
         max_length: int | None = None,
@@ -3038,6 +3043,15 @@ class PreTrainedTokenizerBase(PushToHubMixin):
                 (e.g. "reasoning_content"). Cannot be used at the same time as `add_generation_prompt`.
             tokenize (`bool`, defaults to `True`):
                 Whether to tokenize the output. If `False`, the output will be a string.
+            sanitize_special_tokens (`bool`, defaults to `False`):
+                Whether to sanitize the chat inputs before passing them to the template, ensuring that special
+                tokens in user-supplied content (e.g. a typed `<|assistant|>`) can't interfere with the chat
+                structure. Sanitization preserves the text, but encodes it with ordinary (non-special) tokens,
+                like `split_special_tokens=True`. Special tokens added by the chat template itself are
+                unaffected. Requires `tokenize=True`, since token-level sanitization cannot be expressed in
+                string output, and cannot currently be combined with `return_assistant_tokens_mask`.
+                Sanitization never deletes or rewrites input text: if the text cannot be represented with
+                ordinary tokens, a `ValueError` is raised instead.
             padding (`bool`, `str` or [`~utils.PaddingStrategy`], *optional*, defaults to `False`):
                  Select a strategy to pad the returned sequences (according to the model's padding side and padding
                  index) among:
@@ -3104,6 +3118,18 @@ class PreTrainedTokenizerBase(PushToHubMixin):
             if return_assistant_tokens_mask:
                 raise ValueError("continue_final_message is not compatible with return_assistant_tokens_mask.")
 
+        substitutions = None
+        if sanitize_special_tokens:
+            conversations, tools, documents, kwargs, substitutions = sanitize_chat_inputs(
+                self,
+                conversations,
+                tools,
+                documents,
+                kwargs,
+                tokenize=tokenize,
+                return_assistant_tokens_mask=return_assistant_tokens_mask,
+            )
+
         template_kwargs = {**self.special_tokens_map, **kwargs}  # kwargs overwrite special tokens if both are present
         rendered_chat, generation_indices = render_jinja_template(
             conversations=conversations,
@@ -3120,15 +3146,31 @@ class PreTrainedTokenizerBase(PushToHubMixin):
             rendered_chat = rendered_chat[0]
 
         if tokenize:
-            out = self(
-                rendered_chat,
-                padding=padding,
-                truncation=truncation,
-                max_length=max_length,
-                add_special_tokens=False,
-                return_tensors=return_tensors,
-                **tokenizer_kwargs,
-            )
+            if substitutions:
+                # Sanitization replaced special tokens in the chat inputs with placeholders. Restoring and
+                # encoding them so that they can never act as control tokens needs a dedicated path.
+                out = encode_sanitized_chats(
+                    self,
+                    rendered_chat if is_batched else [rendered_chat],
+                    substitutions,
+                    padding=padding,
+                    truncation=truncation,
+                    max_length=max_length,
+                    return_tensors=return_tensors,
+                    **tokenizer_kwargs,
+                )
+                if not is_batched and return_tensors is None:
+                    out = BatchEncoding({key: value[0] for key, value in out.items()})
+            else:
+                out = self(
+                    rendered_chat,
+                    padding=padding,
+                    truncation=truncation,
+                    max_length=max_length,
+                    add_special_tokens=False,
+                    return_tensors=return_tensors,
+                    **tokenizer_kwargs,
+                )
             if return_dict:
                 if return_assistant_tokens_mask:
                     assistant_masks = []
