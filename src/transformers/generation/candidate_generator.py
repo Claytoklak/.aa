@@ -1668,7 +1668,7 @@ class DFlashTokenCandidateGenerator(CandidateGenerator):
         # Once we arrive here the first time, it's no longer the case
         self.is_main_model_prefill = False
 
-        candidate_logits = self.main_model_output_embeddings(outputs.last_hidden_state)[:, 1:]
+        candidate_logits = self.main_model_output_embeddings(outputs.last_hidden_state)[:, 1:].to(input_ids.device)
 
         # Potentially allow some logits manipulation and sampling - in this case we need to loop over new tokens to correctly apply processors
         if self.logits_processor is not None:
