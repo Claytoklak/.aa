@@ -49,8 +49,20 @@ class ColQwen2ProcessorTest(ProcessorTesterMixin, unittest.TestCase):
     def test_processor_with_multiple_inputs(self):
         pass
 
-    @unittest.skip("ColQwen2Processor adds a prefix and suffix to the text")
-    def test_tokenizer_defaults(self):
+    @unittest.skip("Model doesn't take images+text as input")
+    def test_replacement_offsets(self):
+        pass
+
+    @parameterized.expand(
+        [
+            ("text",),
+            ("images",),
+            ("videos",),
+            ("audio",),
+        ]
+    )
+    @unittest.skip("Processor changes the input content/shape which subprocessor doesn't")
+    def test_subprocessor_defaults(self, modality):
         pass
 
     def test_get_num_vision_tokens(self):
@@ -279,10 +291,6 @@ class ColQwen2ProcessorTest(ProcessorTesterMixin, unittest.TestCase):
 
     @unittest.skip("ColQwen2Processor can't process text+image inputs at the same time")
     def test_processor_text_has_no_visual(self):
-        pass
-
-    @unittest.skip("ColQwen2Processor adds a batch dimension to the pixel_values")
-    def test_image_processor_defaults(self):
         pass
 
     @unittest.skip("ColQwen2Processor can't process text+image inputs at the same time")

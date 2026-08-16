@@ -18,7 +18,6 @@ import tempfile
 import unittest
 
 import torch
-from parameterized import parameterized
 
 from transformers.models.colmodernvbert.processing_colmodernvbert import ColModernVBertProcessor
 from transformers.testing_utils import get_tests_dir, require_torch, require_vision
@@ -102,6 +101,10 @@ class ColModernVBertProcessorTest(ProcessorTesterMixin, unittest.TestCase):
         self.assertEqual(batch_feature["input_ids"].shape[0], len(queries))
 
     # The following tests override the parent tests because ColModernVBertProcessor can only take one of images or text as input at a time.
+
+    @unittest.skip("Model doesn't take images+text as input")
+    def test_replacement_offsets(self):
+        pass
 
     def test_tokenizer_defaults_preserved_by_kwargs(self):
         if "image_processor" not in self.processor_class.get_attributes():
@@ -266,10 +269,6 @@ class ColModernVBertProcessorTest(ProcessorTesterMixin, unittest.TestCase):
         # When only images are provided, pixel_values must be present
         self.assertIn("pixel_values", inputs)
 
-    @unittest.skip(reason="ColModernVBert is meant to be used through `process_queries` or `process_images`.")
-    def test_tokenizer_defaults(self):
-        pass
-
     @unittest.skip("ColModernVBert can't process text+image inputs at the same time")
     def test_processor_text_has_no_visual(self):
         pass
@@ -286,39 +285,6 @@ class ColModernVBertProcessorTest(ProcessorTesterMixin, unittest.TestCase):
     def test_flat_kwarg_applied_when_modality_dict_lacks_it(self):
         pass
 
-    @unittest.skip("ColModernVBert does not have a chat template")
+    @unittest.skip("ColModernVBert has no chat template, force-set to None at runtime")
     def test_chat_template_save_loading(self):
-        pass
-
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_apply_chat_template_audio(self):
-        pass
-
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_apply_chat_template_decoded_video(self):
-        pass
-
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_apply_chat_template_video(self):
-        pass
-
-    @parameterized.expand([(1, "pt"), (2, "pt")])
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_apply_chat_template_image(self, batch_size, return_tensors):
-        pass
-
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_apply_chat_template_video_frame_sampling(self):
-        pass
-
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_chat_template_audio_from_video(self):
-        pass
-
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_chat_template_jinja_kwargs(self):
-        pass
-
-    @unittest.skip("ColModernVBert does not have a chat template")
-    def test_apply_chat_template_assistant_mask(self):
         pass
